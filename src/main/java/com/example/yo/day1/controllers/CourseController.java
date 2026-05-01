@@ -6,20 +6,16 @@ import com.example.yo.day1.common.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import jakarta.websocket.server.PathParam;
 import java.util.List;
 import java.util.Optional;
+
 @RestController
 @RequestMapping("/api/courses")
 @RequiredArgsConstructor
 public class CourseController {
+
     private final CourseService courseService;
 
     @GetMapping
@@ -27,23 +23,45 @@ public class CourseController {
         return ResponseEntity.ok(ApiResponse.success(courseService.findAll()));
     }
 
-    @GetMapping("{id}")
-    public ResponseEntity<ApiResponse<Course>> getCourseById(@PathParam("id") Long id) {
-
-//        return courseService.findById(id).map(value ->
-//                ResponseEntity.ok(ApiResponse.success(value)))
-//                .orElseGet(() -> ResponseEntity.notFound().build());
-
+    // BUG FIX: đổi @PathParam (WebSocket) → @PathVariable (MVC)
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<?>> getCourseById(@PathVariable Long id) {
         Optional<Course> course = courseService.findById(id);
         if (course.isPresent()) {
             return ResponseEntity.ok(ApiResponse.success(course.get()));
         } else {
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Course not found with id: " + id));
         }
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Course>> create(@RequestBody Course course) {
-        return ResponseEntity.ok(ApiResponse.success(courseService.save(course)));
+        Course saved = courseService.save(course);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Course created successfully", saved));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<?>> update(@PathVariable Long id,
+                                                 @RequestBody Course course) {
+        Optional<Course> existing = courseService.findById(id);
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Course not found with id: " + id));
+        }
+        Course updated = courseService.update(id, course);
+        return ResponseEntity.ok(ApiResponse.success("Course updated successfully", updated));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<?>> delete(@PathVariable Long id) {
+        Optional<Course> existing = courseService.findById(id);
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Course not found with id: " + id));
+        }
+        courseService.deleteById(id);
+        return ResponseEntity.ok(ApiResponse.successMessage("Course deleted successfully"));
     }
 }
